@@ -4,57 +4,62 @@ using TechStore.Domain.Entities;
 
 namespace TechStore.Infrastructure.Mappings;
 
-/// <summary>
-/// Mapeamento Fluent API da entidade Produto.
-/// Define constraints, tipos de coluna e índices.
-/// </summary>
-public class MapeadorDeProduto : IEntityTypeConfiguration<Produto>
+public sealed class MapeadorDeProduto : IEntityTypeConfiguration<Produto>
 {
     public void Configure(EntityTypeBuilder<Produto> builder)
     {
-        
         builder.ToTable("Produtos");
+        builder.HasKey(produto => produto.Id);
+        builder.Property(produto => produto.Id).ValueGeneratedOnAdd();
 
-        builder.HasKey(p => p.Id);
+        ConfigurarPropriedadesDeTexto(builder);
+        ConfigurarValoresEAuditoria(builder);
+        ConfigurarIndices(builder);
+    }
 
-        builder.Property(p => p.Id)
-            .ValueGeneratedOnAdd();
-
-        builder.Property(p => p.Nome)
+    private static void ConfigurarPropriedadesDeTexto(EntityTypeBuilder<Produto> builder)
+    {
+        builder.Property(produto => produto.Nome)
             .IsRequired()
-            .HasMaxLength(250)
-            .HasColumnType("nvarchar(250)");
+            .HasMaxLength(Produto.TamanhoMaximoNome)
+            .HasColumnType($"nvarchar({Produto.TamanhoMaximoNome})");
 
-        builder.Property(p => p.Descricao)
-            .HasMaxLength(1000)
-            .HasColumnType("nvarchar(1000)");
+        builder.Property(produto => produto.Descricao)
+            .HasMaxLength(Produto.TamanhoMaximoDescricao)
+            .HasColumnType($"nvarchar({Produto.TamanhoMaximoDescricao})");
 
-        builder.Property(p => p.Categoria)
+        builder.Property(produto => produto.Categoria)
             .IsRequired()
-            .HasMaxLength(100)
-            .HasColumnType("nvarchar(100)");
+            .HasMaxLength(Produto.TamanhoMaximoCategoria)
+            .HasColumnType($"nvarchar({Produto.TamanhoMaximoCategoria})");
+    }
 
-        builder.Property(p => p.Preco)
+    private static void ConfigurarValoresEAuditoria(EntityTypeBuilder<Produto> builder)
+    {
+        builder.Property(produto => produto.Preco)
             .IsRequired()
             .HasColumnType("decimal(18,2)");
 
-        builder.Property(p => p.QuantidadeEstoque)
+        builder.Property(produto => produto.QuantidadeEstoque)
             .IsRequired();
 
-        builder.Property(p => p.DataCriacao)
+        builder.Property(produto => produto.DataCriacao)
             .IsRequired()
             .HasDefaultValueSql("GETUTCDATE()");
 
-        builder.Property(p => p.DataAtualizacao);
+        builder.Property(produto => produto.DataAtualizacao);
 
-        builder.Property(p => p.Ativo)
+        builder.Property(produto => produto.Ativo)
             .IsRequired()
             .HasDefaultValue(true);
+    }
 
-        builder.HasIndex(p => p.Categoria)
+    private static void ConfigurarIndices(EntityTypeBuilder<Produto> builder)
+    {
+        builder.HasIndex(produto => produto.Categoria)
             .HasDatabaseName("IX_Produtos_Categoria");
 
-        builder.HasIndex(p => p.Ativo)
+        builder.HasIndex(produto => produto.Ativo)
             .HasDatabaseName("IX_Produtos_Ativo");
     }
 }

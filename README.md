@@ -1,19 +1,38 @@
-# Projeto Final TechStore - Cloud - MVP
+# TechStore Cloud — Clean Code, SOLID e Padrões de Projeto (.NET 8)
 
-##Sobre o Projeto
-*Este é um projeto de MVP para cadastro de produtos criado para a disciplina de Sistemas em Nuvem com Azure. O objetivo é demonstrar a comunicação entre microsserviços na plataforma Azure.*
+Evolução do projeto **TechStore Cloud** (Catálogo, Estoque e Vendas) desenvolvida para a disciplina de **Clean Code e Padrões de Projeto** (MIT Engenharia de Software com Tecnologia .NET — Instituto Infnet).
 
-## Tecnologias Utilizadas
+## Arquitetura em Camadas
 
-- **FrontEnd:** HTML, CSS, JavaScript (Hospadado no Azure Storage Account)
-- **BackEnd:** C#, .NET 8, ASP.NET Core Web API (Hospadado no Azure App Service)
-- **Banco de Dados:** Azure SQL Database com Entity FrameWork Core
+- `src/TechStore.Domain` — Entidades ricas (`Produto`, `Venda`, `AlertaDeEstoque`), objetos de valor, regras de negócio, interfaces e estratégias de desconto (**Strategy** e **Factory Method**).
+- `src/TechStore.Application` — Casos de uso, DTOs unificados, mapeadores e implementação de **Observer** (`PublicadorDeEstoqueBaixo`, `ObservadorDeAlertaEmBanco` e `ObservadorDeNotificacaoPush`).
+- `src/TechStore.Infrastructure` — Persistência com Entity Framework Core (**Repository**), SQL Server / LocalDB e integração externa com a API de Push **ntfy.sh** (**Adapter**).
+- `src/TechStore.Api` — Controllers REST enxutos, autenticação JWT, Swagger configurado com Bearer Token e `MiddlewareDeExcecoes` (`ProblemDetails`).
+- `src/TechStore.UnitTests` — Suite de testes unitários com **xUnit** (21 testes cobrindo domínio, padrões GoF, serviços, adapter HTTP e autenticação).
+- `src/TechStore.Web` — Frontend modularizado em ES Modules (login, gestão de catálogo, registro de vendas com desconto e painel de alertas de estoque crítico).
 
-## Arquitetura da Solução
-*O frontend faz requisições HTTP para a API no App Service. A API se conecta ao Azure SQL Database usando Entity Framework. Precisei mover o frontend para o Storage Account devido a restrições na assinatura de estudante.*
+## Padrões de Projeto Implementados
 
-## Como rodar o projeto localmente
-*Passo a passo para poder testar o projeto no computador pessoal*
-1. Precisa ter o SDK do .NET 8 instalado.
-2. Alterar a string de conexão no `appsettings.Development.json`.
-3. Executar o comando `dotnet run` na pasta da API => src\TechStore.Api.
+- **Criacional — Factory Method:** `FabricaDeEstrategiaDeDesconto` resolve dinamicamente a estratégia de desconto sem `switch/if`.
+- **Estrutural — Adapter:** `NtfyPushAdapter` implementa `INotificadorPush` para integrar com a API externa `ntfy.sh`.
+- **Comportamental — Strategy:** `IEstrategiaDeDesconto` (`DescontoPadrao`, `DescontoPorCategoria`, `DescontoPorCupom`).
+- **Comportamental — Observer:** `PublicadorDeEstoqueBaixo` notifica persistência de alerta e envio de Push sempre que `QuantidadeEstoque <= 10`.
+- **Persistência — Repository:** `IRepositorioDeProduto`, `IRepositorioDeVenda` e `IRepositorioDeAlertaDeEstoque`.
+
+## Como Executar Localmente (SQL Server LocalDB)
+
+1. Certifique-se de ter o SDK do .NET 8+ e o SQL Server LocalDB instalados.
+2. Execute os testes automatizados:
+   ```powershell
+   dotnet test src\TechStore.sln
+   ```
+3. Inicie a API (as migrações do EF Core são aplicadas automaticamente no startup):
+   ```powershell
+   dotnet run --project src\TechStore.Api
+   ```
+4. Acesse o Swagger em `http://localhost:5100/swagger` ou `https://localhost:7100/swagger`.
+5. Autentique-se em `POST /api/autenticacao/login` com um dos usuários padrão:
+   - `admin` / `TechStore@2026` (`Administrador`)
+   - `estoque` / `Estoque@2026` (`AnalistaDeEstoque`)
+   - `vendedor` / `Vendas@2026` (`Vendedor`)
+6. Para acompanhar notificações Push em tempo real, abra `https://ntfy.sh/techstore-estoque-moises` (configurável em `NotificacaoPush:Topico` no `appsettings.Development.json`).

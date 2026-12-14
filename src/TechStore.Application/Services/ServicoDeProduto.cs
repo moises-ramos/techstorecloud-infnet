@@ -1,130 +1,70 @@
-using Microsoft.Extensions.Logging;
 using TechStore.Application.DTOs;
 using TechStore.Application.Interfaces;
+using TechStore.Application.Mappers;
 using TechStore.Domain.Entities;
+using TechStore.Domain.Exceptions;
 using TechStore.Domain.Interfaces;
 
 namespace TechStore.Application.Services;
 
-/// <summary>
-/// Implementação da camada de serviço de Produtos.
-/// </summary>
-public class ServicoDeProduto : IServicoDeProduto
+public sealed class ServicoDeProduto : IServicoDeProduto
 {
-    private readonly IRepositorioDeProduto _repository;
-    private readonly ILogger<ServicoDeProduto> _logger;
+    private readonly IRepositorioDeProduto _repositorio;
 
-    public ServicoDeProduto(IRepositorioDeProduto repository, ILogger<ServicoDeProduto> logger)
+    public ServicoDeProduto(IRepositorioDeProduto repositorio)
     {
-        _repository = repository;
-        _logger = logger;
+        _repositorio = repositorio;
     }
 
-    public async Task<IEnumerable<ProdutoRespostaDto>> ConsultaTodosAsync()
+    public async Task<IEnumerable<ProdutoRespostaDto>> ConsultarTodosAsync()
     {
-        _logger.LogInformation("Consultando todos os produtos ativos.");
-
-        var produtos = await _repository.ConsulteTodosAsync();
-
-        return produtos.Select(ConverteParaDto);
+        var produtos = await _repositorio.ConsultarTodosAsync();
+        return produtos.Select(MapeadorDeProdutoDto.ParaResposta);
     }
 
-    public async Task<ProdutoRespostaDto?> ConsultaPorIdAsync(int id)
+    public async Task<ProdutoRespostaDto> ConsultarPorIdAsync(int id)
     {
-        _logger.LogInformation("Consultando produto com Id: {ProdutoId}", id);
+        var produto = await ObterProdutoOuFalharAsync(id);
+        return MapeadorDeProdutoDto.ParaResposta(produto);
+    }
 
-        var produto = await _repository.ConsulteProdutoPorId(id);
+    public async Task<ProdutoRespostaDto> CriarAsync(ProdutoEntradaDto entrada)
+    {
+        var dados = MapeadorDeProdutoDto.ParaDominio(entrada);
+        var produto = Produto.Criar(dados);
+        var produtoSalvo = await _repositorio.AdicionarAsync(produto);
+
+        return MapeadorDeProdutoDto.ParaResposta(produtoSalvo);
+    }
+
+    public async Task<ProdutoRespostaDto> AtualizarAsync(int id, ProdutoEntradaDto entrada)
+    {
+        var produto = await ObterProdutoOuFalharAsync(id);
+        var dados = MapeadorDeProdutoDto.ParaDominio(entrada);
+
+        produto.Atualizar(dados);
+        await _repositorio.AtualizarAsync(produto);
+
+        return MapeadorDeProdutoDto.ParaResposta(produto);
+    }
+
+    public async Task RemoverAsync(int id)
+    {
+        var produto = await ObterProdutoOuFalharAsync(id);
+
+        produto.Desativar();
+        await _repositorio.AtualizarAsync(produto);
+    }
+
+    private async Task<Produto> ObterProdutoOuFalharAsync(int id)
+    {
+        var produto = await _repositorio.ConsultarPorIdAsync(id);
 
         if (produto is null)
         {
-            _logger.LogWarning("Produto com Id: {ProdutoId} não encontrado.", id);
-            return null;
+            throw new ExcecaoDeRecursoNaoEncontrado($"Produto com Id {id} não encontrado.");
         }
 
-        return ConverteParaDto(produto);
-    }
-
-    public async Task<ProdutoRespostaDto> CriaAsync(CriaProdutoDto dto)
-    {
-        _logger.LogInformation("Criando novo produto: {ProdutoNome}", dto.Nome);
-
-        var produto = new Produto
-        {
-            Nome = dto.Nome,
-            Descricao = dto.Descricao,
-            Categoria = dto.Categoria,
-            Preco = dto.Preco,
-            QuantidadeEstoque = dto.QuantidadeEstoque,
-            DataCriacao = DateTime.UtcNow,
-            Ativo = true
-        };
-
-        var novoProduto = await _repository.AdicionaAsync(produto);
-
-        _logger.LogInformation("Produto criado com sucesso. Id: {ProdutoId}, Nome: {ProdutoNome}",
-            novoProduto.Id, novoProduto.Nome);
-
-        return ConverteParaDto(novoProduto);
-    }
-
-    public async Task<ProdutoRespostaDto?> AtualizaAsync(int id, AtualizaProdutoDto dto)
-    {
-        _logger.LogInformation("Atualizando produto com Id: {ProdutoId}", id);
-
-        var produto = await _repository.ConsulteProdutoPorId(id);
-
-        if (produto is null)
-        {
-            _logger.LogWarning("Produto com Id: {ProdutoId} não encontrado para atualização.", id);
-            return null;
-        }
-
-        produto.Nome = dto.Nome;
-        produto.Descricao = dto.Descricao;
-        produto.Categoria = dto.Categoria;
-        produto.Preco = dto.Preco;
-        produto.QuantidadeEstoque = dto.QuantidadeEstoque;
-        produto.DataAtualizacao = DateTime.UtcNow;
-
-        await _repository.AtualizaAsync(produto);
-
-        _logger.LogInformation("Produto atualizado com sucesso. Id: {ProdutoId}", id);
-
-        return ConverteParaDto(produto);
-    }
-
-    public async Task<bool> RemovaAsync(int id)
-    {
-        _logger.LogInformation("Removendo produto com Id: {ProdutoId}", id);
-
-        var produto = await _repository.ConsulteProdutoPorId(id);
-
-        if (produto is null)
-        {
-            _logger.LogWarning("Produto com Id: {ProdutoId} não encontrado para remoção.", id);
-            return false;
-        }
-
-        await _repository.RemovaAsync(id);
-
-        _logger.LogInformation("Produto removido com sucesso. Id: {ProdutoId}", id);
-
-        return true;
-    }
-
-    private static ProdutoRespostaDto ConverteParaDto(Produto produto)
-    {
-        return new ProdutoRespostaDto
-        {
-            Id = produto.Id,
-            Nome = produto.Nome,
-            Descricao = produto.Descricao,
-            Categoria = produto.Categoria,
-            Preco = produto.Preco,
-            QuantidadeEstoque = produto.QuantidadeEstoque,
-            DataCriacao = produto.DataCriacao,
-            DataAtualizacao = produto.DataAtualizacao,
-            Ativo = produto.Ativo
-        };
+        return produto;
     }
 }

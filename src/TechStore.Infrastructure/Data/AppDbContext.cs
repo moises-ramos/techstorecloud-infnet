@@ -12,10 +12,16 @@ public class AppDbContext : DbContext
 
     public DbSet<Produto> Produtos { get; set; } = null!;
 
+    public DbSet<Venda> Vendas { get; set; } = null!;
+
+    public DbSet<AlertaDeEstoque> AlertasDeEstoque { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfiguration(new MapeadorDeProduto());
+        modelBuilder.ApplyConfiguration(new MapeadorDeVenda());
+        modelBuilder.ApplyConfiguration(new MapeadorDeAlertaDeEstoque());
     }
 }

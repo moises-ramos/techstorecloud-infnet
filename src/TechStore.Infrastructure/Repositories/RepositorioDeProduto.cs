@@ -5,53 +5,40 @@ using TechStore.Infrastructure.Data;
 
 namespace TechStore.Infrastructure.Repositories;
 
-public class RepositorioDeProduto : IRepositorioDeProduto
+public sealed class RepositorioDeProduto : IRepositorioDeProduto
 {
-    private readonly AppDbContext _context;
+    private readonly AppDbContext _contexto;
 
-    public RepositorioDeProduto(AppDbContext context)
+    public RepositorioDeProduto(AppDbContext contexto)
     {
-        _context = context;
+        _contexto = contexto;
     }
 
-    public async Task<IEnumerable<Produto>> ConsulteTodosAsync()
+    public async Task<IEnumerable<Produto>> ConsultarTodosAsync()
     {
-        return await _context.Produtos
-            .Where(p => p.Ativo)
-            .OrderByDescending(p => p.DataCriacao)
+        return await _contexto.Produtos
+            .Where(produto => produto.Ativo)
+            .OrderByDescending(produto => produto.DataCriacao)
             .AsNoTracking()
             .ToListAsync();
     }
 
-    public async Task<Produto?> ConsulteProdutoPorId(int id)
+    public async Task<Produto?> ConsultarPorIdAsync(int id)
     {
-        return await _context.Produtos
-            .FirstOrDefaultAsync(p => p.Id == id && p.Ativo);
+        return await _contexto.Produtos
+            .FirstOrDefaultAsync(produto => produto.Id == id && produto.Ativo);
     }
 
-    public async Task<Produto> AdicionaAsync(Produto produto)
+    public async Task<Produto> AdicionarAsync(Produto produto)
     {
-        _context.Produtos.Add(produto);
-        await _context.SaveChangesAsync();
+        _contexto.Produtos.Add(produto);
+        await _contexto.SaveChangesAsync();
         return produto;
     }
 
-    public async Task AtualizaAsync(Produto produto)
+    public async Task AtualizarAsync(Produto produto)
     {
-        _context.Produtos.Update(produto);
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task RemovaAsync(int id)
-    {
-        var produto = await _context.Produtos.FindAsync(id);
-
-        if (produto is not null)
-        {
-            produto.Ativo = false;
-            produto.DataAtualizacao = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
-        }
+        _contexto.Produtos.Update(produto);
+        await _contexto.SaveChangesAsync();
     }
 }
